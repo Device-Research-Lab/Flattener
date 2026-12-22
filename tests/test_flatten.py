@@ -52,7 +52,7 @@ class Conversion(unittest.TestCase):
         for directory in ("figures", "tables"):
             for extension in ("pdf", "png"):
                 path = next((self.out / directory).glob("*." + extension))
-                self.assertIn(str(path.relative_to(self.out)), md)
+                self.assertIn(path.relative_to(self.out).as_posix(), md)
                 self.assertGreater(path.stat().st_size, 0)
         self.assertIn("![Original equation](equations/", md)
         self.assertIn("Unverified olmOCR", md)

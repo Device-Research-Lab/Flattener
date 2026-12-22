@@ -37,3 +37,24 @@ class BackendTests(unittest.TestCase):
             RTDetrV2ForObjectDetection,
         )
         self.assertIn(select_backend(), ("mlx", "cuda", "cpu"))
+
+    def test_cpu_reader_only_decodes_generated_tokens(self):
+        import torch
+        from transformers import BatchFeature
+        from backends import torch_reader
+
+        with patch("transformers.AutoProcessor.from_pretrained") as load_processor, \
+             patch("transformers.AutoModelForImageTextToText.from_pretrained") as load_model:
+            processor = load_processor.return_value
+            processor.return_value = BatchFeature({
+                "input_ids": torch.tensor([[1, 2]]),
+                "pixel_values": torch.zeros(1, 3, 8, 8),
+            })
+            processor.decode.return_value = "example"
+            model = load_model.return_value.to.return_value.eval.return_value
+            model.generate.return_value = torch.tensor([[1, 2, 3, 4, 5]])
+            read = torch_reader("synthetic", "OCR:", "cpu")
+            self.assertEqual(read(object(), 10), ("example", 3))
+            self.assertEqual(processor.decode.call_args.args[0].tolist(), [3, 4, 5])
+            self.assertEqual(model.generate.call_args.kwargs["input_ids"].dtype, torch.long)
+            self.assertTrue(load_model.call_args.kwargs["local_files_only"])
