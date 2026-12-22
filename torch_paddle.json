@@ -1,0 +1,17 @@
+{
+  "repo": "PaddlePaddle/PaddleOCR-VL-1.5",
+  "revision": "c58f4eb0888f3eef2be7a5e9b093476b27f4af51",
+  "files": {
+    "added_tokens.json": 25381,
+    "chat_template.jinja": 1474,
+    "config.json": 2155,
+    "generation_config.json": 133,
+    "model.safetensors": 1917255968,
+    "preprocessor_config.json": 641,
+    "processor_config.json": 137,
+    "special_tokens_map.json": 1151,
+    "tokenizer.json": 11189060,
+    "tokenizer.model": 1614363,
+    "tokenizer_config.json": 186947
+  }
+}

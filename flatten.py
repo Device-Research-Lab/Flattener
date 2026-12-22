@@ -10,6 +10,7 @@ from pathlib import Path
 
 import pymupdf
 
+from backends import model_key, select_backend
 from models import cache_root, ensure_model
 from region_ocr import ocr_jobs
 from papers import prepare
@@ -27,13 +28,15 @@ def worker(script, *args):
     )
 
 
-def flatten(source, out):
+def flatten(source, out, backend="auto"):
     out = out.resolve()
     if out.exists():
         raise FileExistsError(f"Choose a new output directory: {out}")
     with pymupdf.open(source) as doc:
         if not doc.is_pdf or doc.needs_pass or not len(doc):
             raise ValueError("Expected a nonempty, unlocked PDF")
+        backend = select_backend(backend)
+        print(f"OCR backend: {backend}", flush=True)
         ensure_model("heron")
         raw = out / "raw"
         raw.mkdir(parents=True)
@@ -47,9 +50,9 @@ def flatten(source, out):
     prepare(out, layout)
     jobs = ocr_jobs(out)
     for name in jobs:
-        ensure_model(name)
+        ensure_model(model_key(name, backend))
     if jobs:
-        worker("region_ocr.py", out)
+        worker("region_ocr.py", out, backend)
     build(out, count)
     return out / "paper.md"
 
@@ -58,8 +61,9 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("pdf", type=Path)
     parser.add_argument("-o", "--output", type=Path, help="New directory for this paper")
+    parser.add_argument("--backend", choices=["auto", "mlx", "cuda", "cpu"], default="auto")
     args = parser.parse_args()
     try:
-        print(flatten(args.pdf, args.output or Path("results/output") / args.pdf.stem))
+        print(flatten(args.pdf, args.output or Path("results/output") / args.pdf.stem, args.backend))
     except (OSError, ValueError, subprocess.CalledProcessError) as error:
         parser.error(str(error))

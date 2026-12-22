@@ -47,8 +47,8 @@ class Conversion(unittest.TestCase):
                 crop.with_suffix(".json").write_text(json.dumps(result))
 
         with patch("flatten.worker", side_effect=worker), patch("flatten.ensure_model") as fetch:
-            md = flatten(self.source, self.out).read_text()
-        self.assertEqual([c.args[0] for c in fetch.call_args_list], ["heron", "olmocr"])
+            md = flatten(self.source, self.out, "cpu").read_text(encoding="utf-8")
+        self.assertEqual([c.args[0] for c in fetch.call_args_list], ["heron", "torch_olmocr"])
         for directory in ("figures", "tables"):
             for extension in ("pdf", "png"):
                 path = next((self.out / directory).glob("*." + extension))

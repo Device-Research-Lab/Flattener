@@ -3,26 +3,25 @@ import json
 import time
 from pathlib import Path
 
-from models import manifest, model_dir
+from backends import model_key, reader
+from models import manifest
 
 
-def infer(k, names, assets):
-    from mlx_vlm import generate, load
-    from mlx_vlm.prompt_utils import apply_chat_template
+def infer(k, names, assets, backend):
     from PIL import Image, ImageOps
 
-    model, processor = load(str(model_dir(k)), trust_remote_code=False)
     prompt = (
         "OCR:"
         if k == "paddle"
         else r"Transcribe this cropped display equation exactly as LaTeX. Return only the equation enclosed in \[ and \]. Preserve all indices, symbols, conditions, and equation numbers. Do not explain."
     )
-    query = apply_chat_template(processor, model.config, prompt, num_images=1)
+    read = reader(k, backend, prompt)
     for name in names:
         path = assets / (name + ".png")
         dest = assets / (name + ".json")
         config = dict(
-            model=manifest(k)["revision"],
+            backend=backend,
+            model=manifest(model_key(k, backend))["revision"],
             prompt=prompt,
             sha256=hashlib.sha256(path.read_bytes()).hexdigest(),
             temperature=0,
@@ -39,15 +38,7 @@ def infer(k, names, assets):
         im = ImageOps.pad(im, (im.width, max(256, im.height)), color="white")
         t = time.perf_counter()
         try:
-            r = generate(
-                model,
-                processor,
-                query,
-                image=[im],
-                max_tokens=config["max_tokens"],
-                temperature=0,
-                verbose=False,
-            )
+            text, tokens = read(im, config["max_tokens"])
         except Exception as exc:
             dest.write_text(
                 json.dumps(dict(config=config, md="", incomplete=True, error=str(exc)))
@@ -57,13 +48,13 @@ def infer(k, names, assets):
         result = dict(
             config=config,
             seconds=time.perf_counter() - t,
-            md=r.text,
-            tokens=r.generation_tokens,
-            incomplete=r.generation_tokens >= config["max_tokens"]
-            or not r.text.strip(),
+            md=text,
+            tokens=tokens,
+            incomplete=tokens >= config["max_tokens"]
+            or not text.strip(),
         )
         dest.write_text(json.dumps(result, indent=2))
-        print(name, r.generation_tokens, result["incomplete"], flush=True)
+        print(name, tokens, result["incomplete"], flush=True)
 
 
 def ocr_jobs(out):
@@ -83,4 +74,4 @@ if __name__ == "__main__":
 
     out = Path(sys.argv[1])
     for model, names in ocr_jobs(out).items():
-        infer(model, names, out / "raw")
+        infer(model, names, out / "raw", sys.argv[2])

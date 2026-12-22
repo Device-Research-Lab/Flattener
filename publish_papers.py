@@ -229,5 +229,5 @@ def build(out, count):
         )
         + "\n"
     )
-    (out / "paper.md").write_text(md)
+    (out / "paper.md").write_text(md, encoding="utf-8")
     (out / "quality-report.json").write_text(json.dumps(report, indent=2))

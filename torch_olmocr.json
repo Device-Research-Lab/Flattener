@@ -1,0 +1,23 @@
+{
+  "repo": "allenai/olmOCR-2-7B-1025",
+  "revision": "7c6fa1611328bd17dbf5f3a07509d2b6fa2eba4e",
+  "files": {
+    "added_tokens.json": 605,
+    "chat_template.jinja": 1017,
+    "chat_template.json": 1050,
+    "config.json": 3219,
+    "generation_config.json": 260,
+    "merges.txt": 1671839,
+    "model-00001-of-00004.safetensors": 4968243272,
+    "model-00002-of-00004.safetensors": 4991495784,
+    "model-00003-of-00004.safetensors": 4932751008,
+    "model-00004-of-00004.safetensors": 1691924352,
+    "model.safetensors.index.json": 57655,
+    "preprocessor_config.json": 350,
+    "special_tokens_map.json": 613,
+    "tokenizer.json": 7031645,
+    "tokenizer_config.json": 5702,
+    "video_preprocessor_config.json": 907,
+    "vocab.json": 2776833
+  }
+}
