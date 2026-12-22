@@ -6,6 +6,7 @@ import re
 import shutil
 from collections import Counter
 
+from flattener.tables.export import export_table
 from flattener.pdf.extract import images
 from flattener.layout.geometry import area, overlap
 
@@ -112,6 +113,8 @@ def convert(out, b, report):
         b["md"] = f"![{label}]({base}.png)"
         if not b.get("blank"):
             b["md"] += f"\n\n[Open PDF region]({base}.pdf)"
+        if k == "table":
+            export_table(out, b, report)
         return
     if k in ("reference", "list", "recovered"):
         text = bibliography(native)
@@ -183,10 +186,11 @@ def build(out, count):
     pages = []
     report = dict(
         equations=[],
+        tables=[],
         pages=[],
         notes=[
             "Check inline notation and reading order. Flags are heuristics, not accuracy scores.",
-            "Lists and bibliographies use embedded text when available. Tables and figures are PDF crops.",
+            "Lists and bibliographies use embedded text when available. Verify extracted tables against the preserved PDF crops.",
         ],
     )
     source_pages = [

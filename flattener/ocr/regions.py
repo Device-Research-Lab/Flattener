@@ -7,7 +7,7 @@ from flattener.ocr.backends import model_key, reader
 from flattener.models.cache import manifest
 
 
-def infer(k, names, assets, backend):
+def infer(k, names, assets, backend, *, tables=False):
     from PIL import Image, ImageOps
 
     prompt = (
@@ -15,9 +15,11 @@ def infer(k, names, assets, backend):
         if k == "paddle"
         else r"Transcribe this cropped display equation exactly as LaTeX. Return only the equation enclosed in \[ and \]. Preserve all indices, symbols, conditions, and equation numbers. Do not explain."
     )
+    if tables:
+        prompt = "Table Recognition:"
     read = reader(k, backend, prompt)
     for name in names:
-        path = assets / (name + ".png")
+        path = (assets.parent / "tables" if tables else assets) / (name + ".png")
         dest = assets / (name + ".json")
         config = dict(
             backend=backend,
@@ -25,8 +27,8 @@ def infer(k, names, assets, backend):
             prompt=prompt,
             sha256=hashlib.sha256(path.read_bytes()).hexdigest(),
             temperature=0,
-            max_tokens=2000 if k == "paddle" else 512,
-            minimum_height=256,
+            max_tokens=3072 if tables else (2000 if k == "paddle" else 512),
+            minimum_height=0 if tables else 256,
         )
         if (
             dest.exists()
@@ -35,7 +37,8 @@ def infer(k, names, assets, backend):
         ):
             continue
         im = Image.open(path).convert("RGB")
-        im = ImageOps.pad(im, (im.width, max(256, im.height)), color="white")
+        if not tables:
+            im = ImageOps.pad(im, (im.width, max(256, im.height)), color="white")
         t = time.perf_counter()
         try:
             text, tokens = read(im, config["max_tokens"])
@@ -66,6 +69,8 @@ def ocr_jobs(out):
                 jobs["olmocr"].append(name)
             elif name.startswith("text_") and block["kind"] not in ("reference", "list"):
                 jobs["paddle"].append(name)
+    for image in sorted((out / "tables").glob("*.png")):
+        jobs.setdefault("tables", []).append(image.stem)
     return {model: names for model, names in jobs.items() if names}
 
 
@@ -74,4 +79,7 @@ if __name__ == "__main__":
 
     out = Path(sys.argv[1])
     for model, names in ocr_jobs(out).items():
-        infer(model, names, out / "raw", sys.argv[2])
+        if model == "tables":
+            infer("paddle", names, out / "raw", sys.argv[2], tables=True)
+        else:
+            infer(model, names, out / "raw", sys.argv[2])

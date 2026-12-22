@@ -14,6 +14,7 @@ from flattener.ocr.backends import model_key, select_backend
 from flattener.ocr.regions import ocr_jobs
 from flattener.paths import ROOT
 from flattener.pdf.extract import prepare
+from flattener.tables.extract import prepare_tables
 
 
 def worker(module, *args):
@@ -45,8 +46,9 @@ def flatten(source, out, backend="auto"):
     worker("flattener.layout.detect", raw, str(count))
     layout = json.loads((raw / "layout.json").read_text())
     prepare(out, layout)
+    prepare_tables(out)
     jobs = ocr_jobs(out)
-    for name in jobs:
+    for name in dict.fromkeys("paddle" if k == "tables" else k for k in jobs):
         ensure_model(model_key(name, backend))
     if jobs:
         worker("flattener.ocr.regions", out, backend)

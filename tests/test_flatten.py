@@ -45,10 +45,14 @@ class Conversion(unittest.TestCase):
                 digest = hashlib.sha256(crop.read_bytes()).hexdigest()
                 result = dict(config=dict(sha256=digest), md=r"\[x=1\]", incomplete=False)
                 crop.with_suffix(".json").write_text(json.dumps(result))
+                table = next((folder / "tables").glob("*.png"))
+                result["config"]["sha256"] = hashlib.sha256(table.read_bytes()).hexdigest()
+                result["md"] = "<fcel>A<fcel>B<nl><fcel>1<fcel>2<nl>"
+                (folder / "raw" / (table.stem + ".json")).write_text(json.dumps(result))
 
         with patch("flattener.pipeline.worker", side_effect=worker), patch("flattener.pipeline.ensure_model") as fetch:
             md = flatten(self.source, self.out, "cpu").read_text(encoding="utf-8")
-        self.assertEqual([c.args[0] for c in fetch.call_args_list], ["heron", "torch_olmocr"])
+        self.assertEqual([c.args[0] for c in fetch.call_args_list], ["heron", "torch_olmocr", "torch_paddle"])
         for directory in ("figures", "tables"):
             for extension in ("pdf", "png"):
                 path = next((self.out / directory).glob("*." + extension))
@@ -57,3 +61,10 @@ class Conversion(unittest.TestCase):
         self.assertIn("![Original equation](equations/", md)
         self.assertIn("Unverified olmOCR", md)
         self.assertIn("$$\nx=1\n$$", md)
+
+        self.assertIn("| 1 | 2 |", md)
+        for ext in ("csv", "json"):
+            asset = next((self.out / "tables").glob("*." + ext))
+            self.assertIn(asset.relative_to(self.out).as_posix(), md)
+        report = json.loads((self.out / "quality-report.json").read_text())
+        self.assertEqual(report["tables"][0]["method"], "PaddleOCR")
