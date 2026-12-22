@@ -4,7 +4,7 @@ import time
 from pathlib import Path
 
 
-def infer(k, blocks, assets, *, formula=False):
+def infer(k, names, assets):
     from mlx_vlm import generate, load
     from mlx_vlm.prompt_utils import apply_chat_template
     from PIL import Image, ImageOps
@@ -15,13 +15,8 @@ def infer(k, blocks, assets, *, formula=False):
         if k == "paddle"
         else r"Transcribe this cropped display equation exactly as LaTeX. Return only the equation enclosed in \[ and \]. Preserve all indices, symbols, conditions, and equation numbers. Do not explain."
     )
-    if formula:
-        assert k == "paddle"
-        prompt = "Formula Recognition:"
     query = apply_chat_template(processor, model.config, prompt, num_images=1)
-    for _, _, _, name in blocks:
-        if not formula and (name.startswith("fig") or name.startswith("text") != (k == "paddle")):
-            continue
+    for name in names:
         path = assets / (name + ".png")
         dest = assets / (name + ".json")
         config = dict(
@@ -29,7 +24,7 @@ def infer(k, blocks, assets, *, formula=False):
             prompt=prompt,
             sha256=hashlib.sha256(path.read_bytes()).hexdigest(),
             temperature=0,
-            max_tokens=2000 if k == "paddle" and not formula else 512,
+            max_tokens=2000 if k == "paddle" else 512,
             minimum_height=256,
         )
         if (
@@ -67,3 +62,20 @@ def infer(k, blocks, assets, *, formula=False):
         )
         dest.write_text(json.dumps(result, indent=2))
         print(name, r.generation_tokens, result["incomplete"], flush=True)
+
+
+if __name__ == "__main__":
+    import sys
+
+    out = Path(sys.argv[1])
+    jobs = {"paddle": [], "olmocr": []}
+    for page in sorted((out / "pages").glob("*.json")):
+        for block in json.loads(page.read_text())["blocks"]:
+            name = block["name"]
+            if name.startswith("eq_"):
+                jobs["olmocr"].append(name)
+            elif name.startswith("text_") and block["kind"] not in ("reference", "list"):
+                jobs["paddle"].append(name)
+    for model, names in jobs.items():
+        if names:
+            infer(model, names, out / "raw")

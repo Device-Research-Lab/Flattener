@@ -1,5 +1,5 @@
-"""Single-column routing. No page-specific coordinates or ground truth."""
-from math import ceil,floor
+"""Geometry helpers for page regions."""
+
 
 def area(b):
     return max(0,b[2]-b[0])*max(0,b[3]-b[1])
@@ -17,17 +17,3 @@ def select(raw):
             continue
         kept.append(item)
     return sorted(kept,key=lambda x:x["box"][1])
-
-def bands(pages):
-    out={}
-    for page,r in pages.items():
-        n=int(page)
-        out[n]=[]
-        for i,x in enumerate(select(r["raw"])):
-            _,a,_,b=x["box"]
-            kind="fig" if x["label"]=="picture" else "eq"
-            start,end=max(115,floor(a)-7),min(1140,ceil(b)+7)
-            if start>=end or (out[n] and start<out[n][-1][1]):
-                raise ValueError(f"Inspect ambiguous bands on {n}")
-            out[n].append((start,end,f"{kind}{n}_{i}"))
-    return out

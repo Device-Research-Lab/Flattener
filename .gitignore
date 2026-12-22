@@ -3,7 +3,7 @@ results/
 ground_truth/
 .venv*/
 __pycache__/
-dashboard/node_modules/
+node_modules/
 
 *.pdf
 *.log

@@ -1,22 +1,12 @@
 """Page layout planning and local region conversion, independent of corpus IDs."""
 
-import hashlib
 import json
-import os
 import re
 import shutil
-import subprocess
-import sys
-from pathlib import Path
 
-from library import catalog, folder
+from recover import recover
 from routing import area, overlap, select
 
-root = Path("results/papers")
-cache = root / "raw"
-cache.mkdir(parents=True, exist_ok=True)
-manifest = catalog()
-ids = list(manifest)
 images = {"picture": "figures", "table": "tables", "source": "originals"}
 
 
@@ -185,27 +175,15 @@ def plan(p, first=False, read=lambda box: ""):
     return groups
 
 
-def prepare(small=False):
+def prepare(out, layout):
     import pymupdf as pdf
 
-    for i in ids:
-        src = Path("corpus", i + ".pdf")
-        layout = json.loads((folder / (i + ".json")).read_text())
-        assert (
-            layout["source"]
-            == hashlib.sha256(src.read_bytes()).hexdigest()
-            == manifest[i]["sha256"]
-        )
-        doc = pdf.open(src)
-        out = root / i
-        out.mkdir(exist_ok=True)
-        shutil.copyfile(src, out / "original.pdf")
+    cache = out / "raw"
+    with pdf.open(out / "original.pdf") as doc:
         for sub in (*images.values(), "equations", "pages"):
             (out / sub).mkdir(exist_ok=True)
         refs = False
         for n, p in layout["pages"].items():
-            if small and int(n) > 1:
-                break
             page = doc[int(n) - 1]
             w, h = p["size"]
             units = page.rect.height / h
@@ -236,7 +214,7 @@ def prepare(small=False):
 
                 r.update(kind=k, native=native)
                 prefix = "fig" if k in images else "eq" if k == "formula" else "text"
-                name = r["name"] = f"{prefix}_{i}_{n}_{j}"
+                name = r["name"] = f"{prefix}_{n}_{j}"
                 if k in ("reference", "list"):
                     continue
                 if k in images:
@@ -278,49 +256,11 @@ def prepare(small=False):
                 )
                 # Preserve the complete page as a separate fallback, without inventing reading order.
                 shutil.copyfile(
-                    folder / f"{i}-{n}.png", out / "originals" / f"page-{n}.png"
+                    cache / f"page-{n}.png", out / "originals" / f"page-{n}.png"
                 )
             if any(x["kind"] == "source" for x in groups):
                 warnings.append("No detected blocks")
-            (out / "pages" / (n + ".json")).write_text(
-                json.dumps(
-                    dict(
-                        size=p["size"],
-                        blocks=groups,
-                        warnings=warnings,
-                        unassigned=missed,
-                    ),
-                    indent=2,
-                )
-            )
-        print("Prepared", i, flush=True)
-
-
-def infer(stage, small):
-    from region_ocr import infer
-
-    jobs = []
-    for i in ids:
-        for n in range(1, 2 if small else manifest[i]["pages"] + 1):
-            for r in json.loads((root / i / "pages" / f"{n}.json").read_text())[
-                "blocks"
-            ]:
-                if r["kind"] not in (*images, "reference", "list"):
-                    jobs.append((n, 0, 0, r["name"]))
-    infer(stage, jobs, cache)
-
-
-if __name__ == "__main__":
-    small = "--pilot" in sys.argv
-    if sys.argv[1:2] == ["prepare"]:
-        prepare(small)
-    elif sys.argv[1:2] in (["paddle"], ["olmocr"]):
-        infer(sys.argv[1], small)
-    else:
-        for stage in ["prepare", "paddle", "olmocr"]:
-            env = "mu" if stage == "prepare" else "ai"
-            subprocess.run(
-                [f".venv-{env}/bin/python", __file__, stage, *sys.argv[1:]],
-                check=True,
-                env=dict(os.environ, HF_HUB_OFFLINE="1"),
-            )
+            record = dict(size=p["size"], blocks=groups, warnings=warnings, unassigned=missed)
+            if missed:
+                record["extra"] = recover(page, record, p)
+            (out / "pages" / f"{n}.json").write_text(json.dumps(record, indent=2))

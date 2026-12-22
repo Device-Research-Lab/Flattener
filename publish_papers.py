@@ -1,24 +1,13 @@
-"""Build portable paper folders and an offline review from local inference artifacts."""
+"""Assemble Markdown and retain source images for review."""
 
-import html
 import hashlib
 import json
 import re
 import shutil
-import zipfile
 from collections import Counter
-from pathlib import Path
 
-from markdown_it import MarkdownIt
-
-from papers import cache, folder, ids, images, manifest, root
+from papers import images
 from routing import area, overlap
-from science import preview
-
-review_flags = json.loads(Path("review_flags.json").read_text())
-renderer = MarkdownIt("commonmark", {"html": False}).disable(
-    ["link", "image", "autolink"]
-)
 
 
 def math_md(s):
@@ -105,7 +94,8 @@ def refine(page, repeated=()):
     return keep
 
 
-def convert(i, b, report):
+def convert(out, b, report):
+    cache = out / "raw"
     name, k = b["name"], b["kind"]
     if not re.fullmatch("[A-Za-z0-9_]+", name):
         raise ValueError(name)
@@ -120,14 +110,8 @@ def convert(i, b, report):
         }[k]
         b["method"] = "PDF crop"
         b["md"] = f"![{label}]({base}.png)"
-        b["html"] = f'<img alt="{label}" src="{i}/{base}.png">'
         if not b.get("blank"):
             b["md"] += f"\n\n[Open PDF region]({base}.pdf)"
-            b["html"] = (
-                f'<a target="_blank" href="{i}/{base}.pdf">'
-                + b["html"]
-                + "Open PDF region ↗</a>"
-            )
         return
     if k in ("reference", "list", "recovered"):
         text = bibliography(native)
@@ -153,28 +137,20 @@ def convert(i, b, report):
                     text = " ".join(native.split())
                     b["method"] = "PDF text fallback"
                 else:
-                    dst = root / i / "originals" / (name + ".png")
+                    dst = out / "originals" / (name + ".png")
                     shutil.copyfile(cache / (name + ".png"), dst)
                     b["md"] = f"![Review original region](originals/{name}.png)"
                     b["method"] = "Source image fallback"
-                    b["html"] = (
-                        f'<img alt="Original region" src="{i}/originals/{name}.png">'
-                    )
                     return
     if k == "formula":
         base = "equations/" + name
-        fingerprint = hashlib.sha256((result["config"]["sha256"] + raw).encode()).hexdigest()
-        warn = review_flags.get(fingerprint) or b["flag"] or "Unverified olmOCR transcription"
+        warn = b["flag"] or "Unverified olmOCR transcription"
         b["flag"] = warn
         report["equations"].append(dict(region=name, status=warn))
         tex = text.removeprefix("\\[").removesuffix("\\]").strip()
         b["md"] = f"![Original equation]({base}.png)\n\n> {warn}"
-        b["html"] = (
-            f'<img class="formula" alt="Original equation" src="{i}/{base}.png"><div class="warn">{html.escape(warn)}</div>'
-        )
         if not result["incomplete"]:
             b["md"] += f"\n\n$$\n{tex}\n$$"
-            b["html"] += preview(raw, renderer)
         return
     if k == "title":
         text = "# " + text.lstrip("# ")
@@ -185,7 +161,6 @@ def convert(i, b, report):
     if k == "note":
         text = "> " + text.replace("\n", "\n> ")
     b["md"] = text
-    b["html"] = preview(text, renderer)
 
 
 def join(parts):
@@ -204,8 +179,7 @@ def join(parts):
     return result.strip()
 
 
-def build(i):
-    out = root / i
+def build(out, count):
     pages = []
     report = dict(
         equations=[],
@@ -215,11 +189,9 @@ def build(i):
             "Lists and bibliographies use embedded text when available. Tables and figures are PDF crops.",
         ],
     )
-    layout = json.loads((folder / (i + ".json")).read_text())
-    files = ["original.pdf", "metadata.json", "quality-report.json", "paper.md"]
     source_pages = [
         json.loads((out / "pages" / f"{n}.json").read_text())
-        for n in range(1, manifest[i]["pages"] + 1)
+        for n in range(1, count + 1)
     ]
     frequency = Counter(
         t for p in source_pages for t in {margin(b, p) for b in p["blocks"]} if t
@@ -230,7 +202,7 @@ def build(i):
         blocks = page["blocks"] = refine(page, repeated) or page["blocks"]
         page.pop("extra", None)
         for b in blocks:
-            convert(i, b, report)
+            convert(out, b, report)
             if b["flag"]:
                 page["warnings"].append(b["flag"])
         page["warnings"] = list(dict.fromkeys(page["warnings"]))
@@ -240,15 +212,8 @@ def build(i):
                 f"\n\n[Review original page {n} for layout gaps](originals/page-{n}.png)"
             )
         if not page["md"].strip():
-            raise ValueError((i, n, "empty"))
+            raise ValueError(f"Empty page {n}")
         pages.append(page)
-        files.append(f"pages/{n}.json")
-        files.extend(
-            re.findall(
-                r"\]\(((?:figures|tables|equations|originals)/[a-zA-Z0-9_-]+\.(?:png|pdf))\)",
-                page["md"],
-            )
-        )
         report["pages"].append(
             dict(
                 page=n,
@@ -265,36 +230,4 @@ def build(i):
         + "\n"
     )
     (out / "paper.md").write_text(md)
-    metadata = dict(
-        manifest[i],
-        layout_revision=layout["revision"],
-        models={
-            k: json.loads(Path(k + ".json").read_text())["revision"]
-            for k in ["paddle", "olmocr"]
-        },
-    )
-    for key, val in [("metadata", metadata), ("quality-report", report)]:
-        (out / (key + ".json")).write_text(json.dumps(val, indent=2))
-    with zipfile.ZipFile(root / (i + ".zip.part"), "w", zipfile.ZIP_DEFLATED) as z:
-        for f in dict.fromkeys(files):
-            z.write(out / f, i + "/" + f)
-    (root / (i + ".zip.part")).replace(root / (i + ".zip"))
-    return dict(
-        title=metadata["title"], collection=metadata["collection"], pages=pages, md=md
-    )
-
-
-def publish():
-    data = {i: build(i) for i in ids}
-    (root / "comparison.json").write_text(json.dumps(data, ensure_ascii=False))
-    from library_report import report
-
-    report(data)
-    template = Path("dashboard/papers.html").read_text()
-    (root / "index.html").write_text(
-        template.replace("/*DATA*/", json.dumps(data).replace("<", "\\u003c"))
-    )
-
-
-if __name__ == "__main__":
-    publish()
+    (out / "quality-report.json").write_text(json.dumps(report, indent=2))

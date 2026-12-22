@@ -1,0 +1,58 @@
+import hashlib
+import json
+import tempfile
+import unittest
+from pathlib import Path
+from unittest.mock import patch
+
+import pymupdf
+
+from flatten import flatten
+
+
+class Conversion(unittest.TestCase):
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.source = Path(tmp.name) / "test input.pdf"
+        self.out = Path(tmp.name) / "converted"
+        with pymupdf.open() as doc:
+            page = doc.new_page(width=400, height=600)
+            page.draw_rect((50, 40, 350, 120))
+            page.draw_rect((50, 180, 350, 260))
+            page.insert_text((80, 350), "x = 1")
+            doc.save(self.source)
+
+    def test_existing_output_is_preserved(self):
+        self.out.mkdir()
+        md = self.out / "paper.md"
+        md.write_text("existing")
+        with self.assertRaises(FileExistsError):
+            flatten(self.source, self.out)
+        self.assertEqual(md.read_text(), "existing")
+
+    def test_assets_and_equation(self):
+        def worker(env, script, folder, *args):
+            if env == "layout":
+                blocks = [
+                    dict(label=label, box=[30, y, 370, y + 110])
+                    for label, y in [("picture", 30), ("table", 170), ("formula", 300)]
+                ]
+                page = dict(size=[400, 600], raw=blocks)
+                (folder / "layout.json").write_text(json.dumps({"pages": {"1": page}}))
+            else:
+                crop = next((folder / "raw").glob("eq_*.png"))
+                digest = hashlib.sha256(crop.read_bytes()).hexdigest()
+                result = dict(config=dict(sha256=digest), md=r"\[x=1\]", incomplete=False)
+                crop.with_suffix(".json").write_text(json.dumps(result))
+
+        with patch("flatten.worker", side_effect=worker):
+            md = flatten(self.source, self.out).read_text()
+        for directory in ("figures", "tables"):
+            for extension in ("pdf", "png"):
+                path = next((self.out / directory).glob("*." + extension))
+                self.assertIn(str(path.relative_to(self.out)), md)
+                self.assertGreater(path.stat().st_size, 0)
+        self.assertIn("![Original equation](equations/", md)
+        self.assertIn("Unverified olmOCR", md)
+        self.assertIn("$$\nx=1\n$$", md)

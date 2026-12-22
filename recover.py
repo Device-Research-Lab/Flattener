@@ -1,8 +1,4 @@
-"""Identify text left between detected regions. Never infer absent wording."""
-
-import json
-
-from papers import folder, ids, manifest, root
+"""Recover embedded text between detected regions."""
 
 
 def recover(page, p, layout):
@@ -46,22 +42,3 @@ def recover(page, p, layout):
         )
         for a, words in groups
     ]
-
-
-if __name__ == "__main__":
-    import pymupdf as pdf
-
-    for i in ids:
-        doc = pdf.open(root / i / "original.pdf")
-        layout = json.loads((folder / (i + ".json")).read_text())
-        for n in range(1, manifest[i]["pages"] + 1):
-            path = root / i / "pages" / f"{n}.json"
-            p = json.loads(path.read_text())
-            if not p.get("unassigned"):
-                continue
-            p["extra"] = recover(doc[n - 1], p, layout["pages"][str(n)])
-            if not p["extra"]:
-                p["warnings"] = []
-            else:
-                print(i, n, len(p["extra"]))
-            path.write_text(json.dumps(p, indent=2))
