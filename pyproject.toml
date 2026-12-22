@@ -1,0 +1,5 @@
+[project]
+name = "flattener"
+version = "0.1.0"
+requires-python = "==3.12.*"
+dependencies = ["pypdfium2", "pillow", "edlib", "rapidfuzz", "markdown-it-py", "psutil"]

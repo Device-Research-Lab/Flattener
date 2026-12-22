@@ -1,0 +1,130 @@
+<!doctype html><html lang=en><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="../dashboard/node_modules/katex/dist/katex.min.css">
+<script src="../dashboard/node_modules/katex/dist/katex.min.js"></script>
+<style>.display{display:block;overflow:auto;background:#eef7f5;border-radius:6px;margin:12px 0;padding:6px}.tex .katex{font-size:1em}.tex .katex-display{margin:.55em 0}.check{padding:10px 16px;background:#fff6df;line-height:1.45;font-size:13px}#science{display:flex;flex-wrap:wrap;gap:6px;margin-top:14px}#science button{font-size:13px}#science button.active{background:#13584e;color:white}.tex.invalid{color:#9d2917;white-space:pre-wrap}</style>
+<style>.eqPair,.sourcePlot{padding:12px;border:1px solid #b5d4cc;border-radius:8px;margin:14px 0}.eqPair small,.sourcePlot a{font:600 12px system-ui;color:#126954}.sourcePlot a{display:inline-block;margin-bottom:10px}.eqPair img{margin:10px 0 18px}.eqPair .display{font-size:90%}</style>
+<style>#layoutControls{margin:10px 0;padding:10px;background:#fff;border-radius:8px;line-height:2}.sheet{position:relative}.sheet svg{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}#metrics{margin-left:10px;font-size:13px}</style>
+<title>Flattener · Paper review</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f1f3f4;color:#182e3b;font:14px system-ui}header,nav,.row,footer{display:flex;align-items:center;gap:10px;flex-wrap:wrap}header{background:#132d3c;color:white;padding:16px 3%}strong{font-size:19px;letter-spacing:-.6px}small,.muted{color:#637787}header small{color:#a3dbca;letter-spacing:2px}main{padding:0 3% 30px}button,select,input,a{font:inherit;background:white;border:1px solid #ccd4da;border-radius:6px;padding:8px;color:inherit;cursor:pointer;max-width:100%}a{text-decoration:none}button:hover,a:hover{border-color:#008572}header button,.accent{background:#087769;color:white;border:none;padding:9px 15px}nav{margin:16px 0}#paper{flex:1;min-width:215px}section,details{border:1px solid #d5dfe4;background:white;border-radius:10px;overflow:hidden}#grid{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:14px}.row,footer,summary{padding:12px 16px}summary{cursor:pointer;font-weight:600}.row{border-bottom:1px solid #dde4e7;min-height:64px;font-weight:600}.view{height:57vh;overflow:auto}article{padding:1.4em 1.8em;font:17px/1.6 Georgia;overflow-wrap:anywhere;color:#223240}article h1{font-size:1.5em}pre{white-space:pre-wrap;font:14px/1.55 ui-monospace,monospace;margin:0}img{display:block;width:100%}.scan{background:#dce3e6}footer{border-top:1px solid #dde4e7}input{flex:1;min-width:100px;cursor:text}details{margin:12px 0;overflow:auto}table{width:100%;border-collapse:collapse;text-align:left;white-space:nowrap}th,td{padding:9px 16px;border-top:1px solid #e3e8eb;font-variant-numeric:tabular-nums}th{font-size:12px;color:#53707e}i{display:inline-block;background:#159583;height:7px;border-radius:3px;margin-left:10px}#speed i{background:#5286bd}del{background:#ffe1db;color:#872b19}ins{background:#cef2df;color:#105b48}.pad{padding:6px 16px 14px;line-height:1.7}.push{margin-left:auto}button:disabled{opacity:.4}h3{margin:12px 0} @media(max-width:800px){#grid{grid-auto-flow:row}.view{height:45vh}}
+</style>
+<header><strong>Flattener</strong><small> / PAPER REVIEW</small><a class=push href="papers/index.html">Full papers ↗</a><a style="background:transparent" href="holdout/index.html">Heron · 160 pages ↗</a><button id=exportBtn>Export reviews ↓</button><a style="background:transparent" href="report.json" download>Run data ↓</a></header>
+<main><div id=science></div>
+<nav><select id=paper aria-label=Paper></select><button id=prev>←</button><select id=page aria-label=Page></select><button id=next>→</button><button id=minus>−</button><button id=zoom>100%</button><button id=plus>+</button></nav>
+<nav>Converter <select id=first></select> Compare <select id=second></select><label><input style="min-width:0" id=raw type=checkbox> Raw Markdown</label><span class=push id=sample></span></nav>
+<div id="layoutControls" hidden><label>Layout overlay <select id="layer"><option value="filtered">Heron · nested panels removed</option><option value="heron">Heron · raw</option><option value="mu">PyMuPDF Layout</option><option value="routed">Actual OCR crops</option><option value="">Off</option></select></label> <span style="color:#126850">┄ Reference</span> · <span style="color:#a73518">━ Detector</span> <span id="metrics"></span></div>
+<div id=grid></div>
+<details open id=passages><summary>Passage review · <del>reference</del> / <ins>extraction</ins></summary><div class=pad id=diff></div></details>
+<details open><summary>Quality leaderboard · pooled references</summary><div id=quality></div><div class="pad muted">Lower error is better. Order counts adjacent phrase pairs found in sequence. Intervening text can still break sentences. Partial references ignore surrounding content. Full-page scoring counts all extra text.</div></details>
+<details><summary>Per-paper results and failures</summary><div id=individual></div></details><details open><summary>Performance · text pilot only</summary><div id=speed></div><div class="pad muted">First call includes worker startup. Warm mean excludes page rendering. RSS samples include child processes. MLX allocation overlaps unified memory. Projections assume 181/11 pages per paper.</div></details>
+</main>
+<script>
+const data=/*DATA*/, $=id=>document.getElementById(id), keys=Object.keys(data).sort((a,b)=>a.localeCompare(b,'en',{numeric:true})), names={automatic:'Hybrid · Heron',hybrid:'Hybrid · manual',od:'OpenDataLoader',mu:'PyMuPDF4LLM',poppler:'Poppler',olmocr:'olmOCR 2 · 4 bit',paddle:'PaddleOCR-VL 1.5 · 8 bit'}
+const esc=x=>String(x).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;')
+let scale=1,reviews={}
+try{reviews=JSON.parse(localStorage.flattener||'{}')}catch{}
+function options(id,items){let e=$(id),v=e.value;e.replaceChildren(...items.map(([k,label])=>new Option(label,k)));if(items.some(a=>a[0]===v))e.value=v}
+options('paper',[...new Set(keys.map(x=>x.split('-')[0]))].map(i=>[i,i+' · '+data[keys.find(x=>x.startsWith(i+'-'))].title]))
+function pages(target){options('page',keys.filter(x=>x.startsWith($('paper').value+'-')).map(x=>[x,'Page '+x.split('-')[1]]));if(typeof target==='string')$('page').value=target;draw()}
+function resize(d){scale=d===undefined?scale:d?Math.min(3,Math.max(.6,scale+d)):1;$('zoom').textContent=Math.round(scale*100)+'%';document.querySelectorAll('article, .sheet').forEach(e=>e.style.zoom=scale)}
+function overlay(){
+ const row=data[$('page').value].layout,layer=$('layer').value
+ $('layoutControls').hidden=!row
+ document.querySelector('.sheet svg')?.remove()
+ $('metrics').textContent=''
+ if(!row||!layer)return
+ const {preds,matches}=row.engines[layer]
+ const rect=({box:[x,y,u,v]},ref)=>'<rect x="'+x+'" y="'+y+'" width="'+(u-x)+'" height="'+(v-y)+'" stroke="'+(ref?'#008965':'#dd4a18')+'" stroke-width="4" '+(ref?'stroke-dasharray="10 8"':'')+' fill="none"/>'
+ document.querySelector('.sheet').insertAdjacentHTML('beforeend','<svg viewBox="0 0 911 1288">'+preds.map(x=>rect(x,false)).join('')+row.refs.map(x=>rect(x,true)).join('')+'</svg>')
+ const overlap=Object.values(matches).filter(m=>m.iou>=.5).length
+ const area=row.refs.map((x,i)=>((matches[i]?.coverage||0)*100).toFixed(1)+'%').join(' / ')
+ $('metrics').textContent=preds.length+' boxes · '+(layer==='routed'?'':overlap+'/'+row.refs.length+' matched at IoU ≥ 0.50 · ')+'Reference area covered (top down) '+area
+}
+$('layer').onchange=overlay
+function draw(){
+const key=$('page').value,runs=data[key].runs,list=Object.keys(runs).map(k=>[k,names[k]])
+const review=data[key].review
+$('passages').hidden=!!review
+for(let btn of $('science').children)btn.classList.toggle('active',btn.dataset.page===key)
+if(review && draw.last!==key){$('first').value='paddle'}
+options('first',list);options('second',[['','Off'],...list.filter(([k])=>k!==$('first').value)])
+if(review && draw.last!==key && runs.paddle && runs.olmocr){
+ $('first').value=runs.automatic?'automatic':runs.hybrid?'hybrid':'paddle'
+ options('second',[['','Off'],...list.filter(([k])=>k!==$('first').value)])
+ $('second').value=runs.automatic?'hybrid':'olmocr'
+}
+draw.last=key
+$('prev').disabled=$('page').selectedIndex===0;$('next').disabled=$('page').selectedIndex===$('page').length-1
+$('sample').textContent=list.length+' converters · '+keys.length+' sampled pages'
+$('grid').innerHTML='<section><div class=row>Original PDF<a class=push target=_blank href="../corpus/'+key.split('-')[0]+'.pdf#page='+key.split('-')[1]+'">Open PDF ↗</a></div><div class="scan view"><div class="sheet"><img alt="Original page" src="'+key+'.png"></div></div></section>'
+overlay()
+$('diff').innerHTML=''
+for(let k of [$('first').value,$('second').value].filter(Boolean)){
+let r=runs[k],s=r.score,box=document.createElement('section'),id=key+'/'+k,saved=reviews[id]||{}
+box.innerHTML='<div class=row>'+names[k]+'<small class=push>'+(s?'WER '+pct(s.we/s.words)+' · CER '+pct(s.ce/s.chars):r.error?'Incomplete':review?'Visual check':'Unscored')+'</small></div><div class=view><article>'+(r.error||$('raw').checked?'<pre>'+esc(r.error?r.error+'\n'+r.md:r.md)+'</pre>':r.html)+'</article></div><footer><select aria-label=Rating><option value="">Rate</option>'+[1,2,3,4,5].map(n=>'<option>'+n+'</option>').join('')+'</select><input placeholder="Record a page error…"></footer>'
+$('grid').append(box)
+if(review){
+ const note=document.createElement('div')
+ note.className='check'
+ note.textContent=review[k]||'Unverified output'
+ box.querySelector('.view').before(note)
+ for(let el of box.querySelectorAll('.tex')){
+  const formula=el.textContent
+  try{katex.render(formula,el,{displayMode:el.classList.contains('display'),trust:false,throwOnError:true,maxSize:12,maxExpand:500})}
+  catch{el.classList.add('invalid');el.textContent=formula;el.title='Could not typeset. Check raw output.'}
+ }
+}
+let category=document.createElement('select')
+category.setAttribute('aria-label','Error type')
+for(let item of ['Error type','Equation','Graph','Caption','Missing text','Reading order','Paragraphs','Heading hierarchy','Citation','Greek / unit','Super or subscript','Header / footer','Hyphenation','Duplication','Hallucination','Markdown'])category.add(new Option(item,item==='Error type'?'':item))
+box.querySelector('footer').append(category)
+category.value=saved.category||''
+let rating=box.querySelector('select'),note=box.querySelector('input')
+rating.value=saved.rating||'';note.value=saved.note||''
+category.onchange=rating.onchange=note.oninput=()=>{reviews[id]={category:category.value,rating:rating.value,note:note.value};try{localStorage.flattener=JSON.stringify(reviews)}catch{note.title='Export before closing'}}
+$('diff').innerHTML+='<h3>'+names[k]+'</h3>'+(s?s.diff.map(([t,a,b])=>t==='equal'?esc(a):(a?'<del>'+esc(a)+'</del> ':'')+(b?'<ins>'+esc(b)+'</ins>':'')).join(' ')+'<br><small>'+(s.full?'Full page':'Excerpt')+' · '+s.words+' words · '+s.chars+' characters · order '+s.order+'/'+s.pairs+' · '+s.anchors.map(([a,p])=>esc(a)+' ('+p+')').join(' → ')+' · continuity '+(s.continuity??'—')+'</small>':'No verified excerpt')
+}
+resize()
+if(review && !$('raw').checked){
+ for(let pane of document.querySelectorAll('article')){
+  const eq=pane.querySelector('.eqPair,.sourcePlot,.display')
+  if(eq){
+   const view=pane.parentElement
+   view.scrollTop=eq.getBoundingClientRect().top-view.getBoundingClientRect().top-50
+  }
+ }
+}
+}
+const pct=x=>(100*x).toFixed(2)+'%',bar=(x,m)=>'<i style="width:'+Math.round(95*x/(m||1))+'px"></i>'
+function table(id,h,rows){$(id).innerHTML='<table><tr>'+h.split('|').map(x=>'<th>'+x+'</th>').join('')+'</tr>'+rows.map(row=>'<tr>'+row.map(v=>'<td>'+v+'</td>').join('')+'</tr>').join('')+'</table>'}
+table('individual','OSTI / page|Converter|Words|WER|CER|Order|Status',keys.flatMap(key=>Object.entries(data[key].runs).map(([k,r])=>{let s=r.score;return [key,names[k],...(s?[s.words,pct(s.we/s.words),pct(s.ce/s.chars),s.order+'/'+s.pairs]:['—','—','—','—']),r.error?'Failed':s?'Scored':'Review only']})))
+let q=[],p=[]
+for(let k in names){
+let rs=keys.filter(x=>!data[x].review).map(x=>data[x].runs[k]).filter(Boolean),ok=rs.filter(r=>!r.error),ss=ok.map(r=>r.score).filter(Boolean),sum=f=>ss.reduce((a,s)=>a+s[f],0)
+if(ss.length)q.push([names[k],ss.length,sum('words'),sum('we')/sum('words'),sum('ce')/sum('chars'),sum('order')+'/'+sum('pairs'),sum('deleted'),sum('inserted')])
+if(!rs.length)continue
+let w=ok.filter(r=>r.warm),avg=w.reduce((a,r)=>a+r.warm,0)/w.length
+p.push([names[k],w.length,ok.find(r=>r.cold)?.cold.toFixed(3)||'—',avg,w.length?(60/avg).toFixed(1):'—',Math.round(Math.max(...rs.map(r=>r.peakRSS)))||'—',Math.round(Math.max(...rs.map(r=>r.mlxMB||0)))||'—',rs.length-ok.length,w.length?(avg*181000/39600).toFixed(2):'—'])
+}
+table('quality','Converter|Pages|Words|WER|CER|Order|Deletions|Insertions',q.sort((a,b)=>a[3]-b[3]).map(a=>a.map((x,j)=>[3,4].includes(j)?pct(x)+bar(x,Math.max(...q.map(v=>v[j]))):x)))
+table('speed','Converter|Warm n|Cold s|Warm s/page|Pages/min|RSS MB|MLX MB|Failed|h/1k papers',p.map(a=>a.map((x,j)=>j===3&&isFinite(x)?x.toFixed(3)+bar(x,Math.max(...p.map(v=>v[3]||0))):x)))
+$('paper').onchange=pages
+for(let id of ['page','first','second','raw'])$(id).onchange=draw
+$('prev').onclick=()=>{$('page').selectedIndex--;draw()};$('next').onclick=()=>{$('page').selectedIndex++;draw()}
+$('plus').onclick=()=>resize(.2);$('minus').onclick=()=>resize(-.2);$('zoom').onclick=()=>resize(0)
+$('exportBtn').onclick=()=>{let a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(reviews,null,2)]));a.download='reviews.json';a.click()}
+const examples=keys.filter(x=>data[x].review)
+function visit(x){$('paper').value=x.split('-')[0];pages(x)}
+if(examples.length){
+ $('science').innerHTML='<b style="width:100%">Equations & graphs · visual review only</b><small style="width:100%">Compare with the original before using any formula. Scroll wide equations horizontally. Compare automatic Heron boundaries with manual regions. Both use PaddleOCR text, olmOCR formulas and original PDF plots.</small>'
+ for(let x of examples){
+  let btn=document.createElement('button')
+  btn.dataset.page=x
+  btn.textContent='p. '+x.split('-')[1]+' · '+data[x].review.label
+  btn.onclick=()=>visit(x)
+  $('science').append(btn)
+ }
+}
+if(examples.includes(location.hash.slice(1)))visit(location.hash.slice(1))
+else pages()
+</script></html>

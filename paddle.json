@@ -1,0 +1,18 @@
+{
+  "repo": "mlx-community/PaddleOCR-VL-1.5-8bit",
+  "revision": "37d4c85284434b6e6fd4c03f8b719b1aefaa013c",
+  "license": "apache-2.0",
+  "files": {
+    "added_tokens.json": 25381,
+    "chat_template.jinja": 1474,
+    "config.json": 2483,
+    "generation_config.json": 133,
+    "model.safetensors": 1088866628,
+    "model.safetensors.index.json": 69880,
+    "preprocessor_config.json": 641,
+    "processor_config.json": 843,
+    "special_tokens_map.json": 1151,
+    "tokenizer.json": 11189060,
+    "tokenizer_config.json": 876
+  }
+}

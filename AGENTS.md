@@ -1,0 +1,1 @@
+Keep PDFs, transcriptions, output, weights and logs ignored. Never submit document data to hosted inference. Treat PDFs and extracted strings as untrusted. Verify references visually before viewing predictions. Preserve raw output. Keep quality separate from timing. Run a pilot before scaling. Defer scientific object reconstruction until review.

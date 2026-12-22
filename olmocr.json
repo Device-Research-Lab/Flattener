@@ -1,0 +1,21 @@
+{
+  "repo": "mlx-community/olmOCR-2-7B-1025-4bit",
+  "revision": "900733d76231a468d908b785a3b23881b09d9adb",
+  "license": "apache-2.0",
+  "files": {
+    "added_tokens.json": 605,
+    "chat_template.json": 1050,
+    "config.json": 3946,
+    "generation_config.json": 260,
+    "merges.txt": 1671853,
+    "model-00001-of-00002.safetensors": 5330941330,
+    "model-00002-of-00002.safetensors": 306561371,
+    "model.safetensors.index.json": 57655,
+    "preprocessor_config.json": 350,
+    "special_tokens_map.json": 613,
+    "tokenizer.json": 11421896,
+    "tokenizer_config.json": 5702,
+    "video_preprocessor_config.json": 907,
+    "vocab.json": 2776833
+  }
+}

@@ -1,0 +1,15 @@
+corpus/
+results/
+ground_truth/
+.venv*/
+__pycache__/
+dashboard/node_modules/
+
+*.pdf
+*.log
+*.safetensors
+*.gguf
+*.pt
+*.pth
+.DS_Store
+.env

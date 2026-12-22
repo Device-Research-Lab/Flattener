@@ -1,0 +1,18 @@
+{
+  "sgw2025_Scott": {
+    "title": "Enhancing Geothermal Reservoir Models with Discrete Magmatic Heat Sources",
+    "authors": "Samuel SCOTT, Guðjón Helgi EGGERTSSON, Hilmar Már EINARSSON, Andri STEFÁNSSON",
+    "pages": 14,
+    "sha256": "961ec9ddf8aecc0dce2c06d5753a37efeecec62af2a367f0d569492e355f4b4d",
+    "collection": "Stanford Geothermal Workshop 2025",
+    "url": "https://pangea.stanford.edu/ERE/pdf/IGAstandard/SGW/2025/Scott.pdf"
+  },
+  "sgw2025_Aljubran": {
+    "title": "Enhanced Geothermal Systems for Reliable Decarbonization of the California Energy Grid",
+    "authors": "Mohammad J. Aljubran1, Dimitri M. Saad, Mo Sodwatana, Adam R. Brandt and Roland N. Horne",
+    "pages": 10,
+    "sha256": "1943c02e4be44a7de060a621eb96ffb6a50e55f509de24208869a5d869a03358",
+    "collection": "Stanford Geothermal Workshop 2025",
+    "url": "https://pangea.stanford.edu/ERE/pdf/IGAstandard/SGW/2025/Aljubran.pdf"
+  }
+}
