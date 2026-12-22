@@ -6,8 +6,8 @@ import re
 import shutil
 from collections import Counter
 
-from papers import images
-from routing import area, overlap
+from flattener.pdf.extract import images
+from flattener.layout.geometry import area, overlap
 
 
 def math_md(s):

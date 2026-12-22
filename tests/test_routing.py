@@ -1,5 +1,5 @@
 import unittest
-from routing import select
+from flattener.layout.geometry import select
 
 class Routing(unittest.TestCase):
     def test_nested(self):

@@ -55,6 +55,23 @@ Open `paper.md` and keep its linked asset folders alongside it. Tables are image
 
 The folder also contains `quality-report.json` with conversion warnings, per-page records in `pages/`, and intermediate images and model responses in `raw/`. Treat all extracted content as untrusted. Disable raw HTML and external resource loading in Markdown viewers.
 
+## Project structure
+
+The repository launcher `flatten.py` and `python -m flattener` both call the same CLI. For a new integration, call `flattener.pipeline.flatten(source, out, backend="auto")` with two `pathlib.Path` objects. It returns the path to the generated Markdown.
+
+| Location | Responsibility |
+| --- | --- |
+| [cli.py](flattener/cli.py) | Command-line arguments and error messages |
+| [pipeline.py](flattener/pipeline.py) | Conversion stages and offline worker processes |
+| [layout/](flattener/layout/) | Heron detection, region geometry, columns and reading order |
+| [pdf/](flattener/pdf/) | Crop source assets and recover embedded text between regions |
+| [ocr/](flattener/ocr/) | Select hardware, load OCR engines and transcribe regions |
+| [models/](flattener/models/) | Download and cache weights using pinned manifests |
+| [markdown.py](flattener/markdown.py) | Assemble Markdown, links, fallbacks and quality warnings |
+| [tests/](tests/) | Synthetic tests for the pipeline and individual components |
+
+For example, a table transcription feature would reuse the existing PDF crops, add a reader under `ocr/`, and format its result in `markdown.py`. Keep downloaded weights and generated files under the ignored `results/` directory.
+
 ## Tests
 
 ```sh

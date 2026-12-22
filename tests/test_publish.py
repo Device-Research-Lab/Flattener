@@ -1,6 +1,6 @@
 import unittest
 
-from publish_papers import check, join, math_md, refine
+from flattener.markdown import check, join, math_md, refine
 
 
 class TestPublish(unittest.TestCase):

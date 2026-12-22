@@ -7,7 +7,7 @@ from unittest.mock import patch
 
 import pymupdf
 
-from flatten import flatten
+from flattener.pipeline import flatten
 
 
 class Conversion(unittest.TestCase):
@@ -33,7 +33,7 @@ class Conversion(unittest.TestCase):
 
     def test_assets_and_equation(self):
         def worker(script, folder, *args):
-            if script == "detect.py":
+            if script == "flattener.layout.detect":
                 blocks = [
                     dict(label=label, box=[30, y, 370, y + 110])
                     for label, y in [("picture", 30), ("table", 170), ("formula", 300)]
@@ -46,7 +46,7 @@ class Conversion(unittest.TestCase):
                 result = dict(config=dict(sha256=digest), md=r"\[x=1\]", incomplete=False)
                 crop.with_suffix(".json").write_text(json.dumps(result))
 
-        with patch("flatten.worker", side_effect=worker), patch("flatten.ensure_model") as fetch:
+        with patch("flattener.pipeline.worker", side_effect=worker), patch("flattener.pipeline.ensure_model") as fetch:
             md = flatten(self.source, self.out, "cpu").read_text(encoding="utf-8")
         self.assertEqual([c.args[0] for c in fetch.call_args_list], ["heron", "torch_olmocr"])
         for directory in ("figures", "tables"):

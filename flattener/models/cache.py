@@ -6,15 +6,17 @@ import subprocess
 import tempfile
 from pathlib import Path
 
-BASE = Path(__file__).resolve().parent
+from flattener.paths import ROOT
+
+MANIFESTS = Path(__file__).resolve().parent / "manifests"
 
 
 def manifest(name):
-    return json.loads((BASE / f"{name}.json").read_text())
+    return json.loads((MANIFESTS / f"{name}.json").read_text())
 
 
 def cache_root():
-    return Path(os.environ.get("FLATTENER_MODELS", BASE / "results/models")).resolve()
+    return Path(os.environ.get("FLATTENER_MODELS", ROOT / "results/models")).resolve()
 
 
 def model_dir(name):

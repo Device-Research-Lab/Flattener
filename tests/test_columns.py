@@ -1,6 +1,6 @@
 import unittest
 
-from papers import plan
+from flattener.layout.plan import plan
 
 
 def page(*items):

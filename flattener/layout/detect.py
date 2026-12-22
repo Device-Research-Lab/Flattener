@@ -8,7 +8,7 @@ import torch
 from PIL import Image
 from transformers import RTDetrImageProcessor, RTDetrV2ForObjectDetection
 
-from models import manifest, model_dir
+from flattener.models.cache import manifest, model_dir
 
 
 def main():

@@ -1,7 +1,7 @@
 import unittest
 from unittest.mock import patch
 
-from backends import model_key, select_backend
+from flattener.ocr.backends import model_key, select_backend
 
 
 class BackendTests(unittest.TestCase):
@@ -41,7 +41,7 @@ class BackendTests(unittest.TestCase):
     def test_cpu_reader_only_decodes_generated_tokens(self):
         import torch
         from transformers import BatchFeature
-        from backends import torch_reader
+        from flattener.ocr.backends import torch_reader
 
         with patch("transformers.AutoProcessor.from_pretrained") as load_processor, \
              patch("transformers.AutoModelForImageTextToText.from_pretrained") as load_model:

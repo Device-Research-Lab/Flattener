@@ -2,7 +2,7 @@
 
 import platform
 
-from models import model_dir
+from flattener.models.cache import model_dir
 
 
 def select_backend(requested="auto"):

@@ -3,8 +3,8 @@ import json
 import time
 from pathlib import Path
 
-from backends import model_key, reader
-from models import manifest
+from flattener.ocr.backends import model_key, reader
+from flattener.models.cache import manifest
 
 
 def infer(k, names, assets, backend):

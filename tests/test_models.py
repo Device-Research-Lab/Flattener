@@ -4,7 +4,7 @@ import unittest
 from pathlib import Path
 from unittest.mock import patch
 
-from models import ensure_model
+from flattener.models.cache import ensure_model
 
 
 class ModelCache(unittest.TestCase):
@@ -14,8 +14,8 @@ class ModelCache(unittest.TestCase):
         self.dest = Path(tmp.name) / "paddle" / "weights"
         self.enterContext(patch.dict(os.environ, FLATTENER_MODELS=tmp.name, HF_HUB_OFFLINE="0"))
         spec = dict(repo="org/model", revision="fixed", files={"weights": 3})
-        self.enterContext(patch("models.manifest", return_value=spec))
-        self.download = self.enterContext(patch("models.subprocess.run"))
+        self.enterContext(patch("flattener.models.cache.manifest", return_value=spec))
+        self.download = self.enterContext(patch("flattener.models.cache.subprocess.run"))
 
     def test_download_then_reuse(self):
         def download(cmd, check):
