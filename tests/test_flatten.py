@@ -32,8 +32,8 @@ class Conversion(unittest.TestCase):
         self.assertEqual(md.read_text(), "existing")
 
     def test_assets_and_equation(self):
-        def worker(env, script, folder, *args):
-            if env == "layout":
+        def worker(script, folder, *args):
+            if script == "detect.py":
                 blocks = [
                     dict(label=label, box=[30, y, 370, y + 110])
                     for label, y in [("picture", 30), ("table", 170), ("formula", 300)]
@@ -46,8 +46,9 @@ class Conversion(unittest.TestCase):
                 result = dict(config=dict(sha256=digest), md=r"\[x=1\]", incomplete=False)
                 crop.with_suffix(".json").write_text(json.dumps(result))
 
-        with patch("flatten.worker", side_effect=worker):
+        with patch("flatten.worker", side_effect=worker), patch("flatten.ensure_model") as fetch:
             md = flatten(self.source, self.out).read_text()
+        self.assertEqual([c.args[0] for c in fetch.call_args_list], ["heron", "olmocr"])
         for directory in ("figures", "tables"):
             for extension in ("pdf", "png"):
                 path = next((self.out / directory).glob("*." + extension))

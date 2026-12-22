@@ -5,20 +5,25 @@ import json
 import os
 import shutil
 import subprocess
+import sys
 from pathlib import Path
 
 import pymupdf
 
+from models import cache_root, ensure_model
+from region_ocr import ocr_jobs
 from papers import prepare
 from publish_papers import build
 
 BASE = Path(__file__).resolve().parent
 
 
-def worker(env, script, *args):
+def worker(script, *args):
     subprocess.run(
-        [BASE / f".venv-{env}/bin/python", script, *args],
-        cwd=BASE, check=True, env=dict(os.environ, HF_HUB_OFFLINE="1")
+        [sys.executable, script, *args],
+        cwd=BASE,
+        check=True,
+        env=dict(os.environ, HF_HUB_OFFLINE="1", FLATTENER_MODELS=str(cache_root())),
     )
 
 
@@ -29,6 +34,7 @@ def flatten(source, out):
     with pymupdf.open(source) as doc:
         if not doc.is_pdf or doc.needs_pass or not len(doc):
             raise ValueError("Expected a nonempty, unlocked PDF")
+        ensure_model("heron")
         raw = out / "raw"
         raw.mkdir(parents=True)
         shutil.copyfile(source, out / "original.pdf")
@@ -36,10 +42,14 @@ def flatten(source, out):
         for n, page in enumerate(doc, 1):
             scale = 1288 / max(page.rect.width, page.rect.height)
             page.get_pixmap(matrix=pymupdf.Matrix(scale, scale)).save(raw / f"page-{n}.png")
-    worker("layout", "detect.py", raw, str(count))
+    worker("detect.py", raw, str(count))
     layout = json.loads((raw / "layout.json").read_text())
     prepare(out, layout)
-    worker("ai", "region_ocr.py", out)
+    jobs = ocr_jobs(out)
+    for name in jobs:
+        ensure_model(name)
+    if jobs:
+        worker("region_ocr.py", out)
     build(out, count)
     return out / "paper.md"
 

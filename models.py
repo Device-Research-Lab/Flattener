@@ -1,58 +1,47 @@
-import json
-import pathlib
-import subprocess
-import sys
+"""Fetch pinned model files before running offline inference workers."""
 
-names = dict(olmocr="olmOCR-2-7B-1025-4bit", paddle="PaddleOCR-VL-1.5-8bit")
-if __name__ == "__main__":
-    for k in sys.argv[1:] or names:
-        repo = "mlx-community/" + names[k]
-        path = pathlib.Path("results/models") / k
-        path.mkdir(parents=True, exist_ok=True)
-        meta = pathlib.Path(k + ".json")
-        curl = ["curl", "-fsSL", "--retry", "3", "--proto", "=https"]
-        if not meta.exists():
-            data = json.loads(
-                subprocess.check_output(
-                    curl + ["https://huggingface.co/api/models/" + repo + "?blobs=true"]
-                )
-            )
-            meta.write_text(
-                json.dumps(
-                    dict(
-                        repo=repo,
-                        revision=data["sha"],
-                        license=data.get("cardData", {}).get("license"),
-                        files={
-                            f["rfilename"]: f["size"]
-                            for f in data["siblings"]
-                            if "/" not in f["rfilename"]
-                            and f["rfilename"].endswith(
-                                (".json", ".txt", ".jinja", ".safetensors", ".model")
-                            )
-                        },
-                    ),
-                    indent=2,
-                )
-            )
-        m = json.loads(meta.read_text())
-        for f, size in m["files"].items():
-            dest = path / f
-            if dest.exists() and dest.stat().st_size == size:
-                continue
-            print(k, f, size, flush=True)
+import json
+import os
+import subprocess
+import tempfile
+from pathlib import Path
+
+BASE = Path(__file__).resolve().parent
+
+
+def manifest(name):
+    return json.loads((BASE / f"{name}.json").read_text())
+
+
+def cache_root():
+    return Path(os.environ.get("FLATTENER_MODELS", BASE / "results/models")).resolve()
+
+
+def model_dir(name):
+    return cache_root() / name
+
+
+def ensure_model(name):
+    spec = manifest(name)
+    folder = model_dir(name)
+    folder.mkdir(parents=True, exist_ok=True)
+    for filename, size in spec["files"].items():
+        dest = folder / filename
+        if dest.is_file() and dest.stat().st_size == size:
+            continue
+        if os.environ.get("HF_HUB_OFFLINE", "").lower() in {"1", "true", "yes", "on"}:
+            raise FileNotFoundError(f"Offline and missing or incomplete: {dest}")
+        url = f"https://huggingface.co/{spec['repo']}/resolve/{spec['revision']}/{filename}"
+        print(f"Downloading {name}/{filename}", flush=True)
+        with tempfile.NamedTemporaryFile(dir=folder, delete=False) as tmp:
+            path = Path(tmp.name)
+        try:
             subprocess.run(
-                curl
-                + [
-                    "https://huggingface.co/"
-                    + repo
-                    + "/resolve/"
-                    + m["revision"]
-                    + "/"
-                    + f,
-                    "-o",
-                    str(dest),
-                ],
+                ["curl", "-fsSL", "--retry", "3", "--proto", "=https", "-o", path, url],
                 check=True,
             )
-            assert dest.stat().st_size == size
+            if path.stat().st_size != size:
+                raise ValueError(f"Unexpected download size for {filename}")
+            path.replace(dest)
+        finally:
+            path.unlink(missing_ok=True)

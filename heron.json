@@ -1,0 +1,9 @@
+{
+  "repo": "docling-project/docling-layout-heron",
+  "revision": "8f39ad3c0b4c58e9c2d2c84a38465abf757272d8",
+  "files": {
+    "model.safetensors": 171658996,
+    "config.json": 3268,
+    "preprocessor_config.json": 444
+  }
+}

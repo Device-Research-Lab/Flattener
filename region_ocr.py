@@ -3,13 +3,15 @@ import json
 import time
 from pathlib import Path
 
+from models import manifest, model_dir
+
 
 def infer(k, names, assets):
     from mlx_vlm import generate, load
     from mlx_vlm.prompt_utils import apply_chat_template
     from PIL import Image, ImageOps
 
-    model, processor = load("results/models/" + k, trust_remote_code=False)
+    model, processor = load(str(model_dir(k)), trust_remote_code=False)
     prompt = (
         "OCR:"
         if k == "paddle"
@@ -20,7 +22,7 @@ def infer(k, names, assets):
         path = assets / (name + ".png")
         dest = assets / (name + ".json")
         config = dict(
-            model=json.loads(Path(k + ".json").read_text())["revision"],
+            model=manifest(k)["revision"],
             prompt=prompt,
             sha256=hashlib.sha256(path.read_bytes()).hexdigest(),
             temperature=0,
@@ -64,10 +66,7 @@ def infer(k, names, assets):
         print(name, r.generation_tokens, result["incomplete"], flush=True)
 
 
-if __name__ == "__main__":
-    import sys
-
-    out = Path(sys.argv[1])
+def ocr_jobs(out):
     jobs = {"paddle": [], "olmocr": []}
     for page in sorted((out / "pages").glob("*.json")):
         for block in json.loads(page.read_text())["blocks"]:
@@ -76,6 +75,12 @@ if __name__ == "__main__":
                 jobs["olmocr"].append(name)
             elif name.startswith("text_") and block["kind"] not in ("reference", "list"):
                 jobs["paddle"].append(name)
-    for model, names in jobs.items():
-        if names:
-            infer(model, names, out / "raw")
+    return {model: names for model, names in jobs.items() if names}
+
+
+if __name__ == "__main__":
+    import sys
+
+    out = Path(sys.argv[1])
+    for model, names in ocr_jobs(out).items():
+        infer(model, names, out / "raw")

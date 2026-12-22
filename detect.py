@@ -8,17 +8,13 @@ import torch
 from PIL import Image
 from transformers import RTDetrImageProcessor, RTDetrV2ForObjectDetection
 
-REPO = "docling-project/docling-layout-heron"
-REVISION = "8f39ad3c0b4c58e9c2d2c84a38465abf757272d8"
+from models import manifest, model_dir
 
 
 def main():
-    download = sys.argv[1] == "--download"
-    options = dict(revision=REVISION, local_files_only=not download)
-    proc = RTDetrImageProcessor.from_pretrained(REPO, **options)
-    model = RTDetrV2ForObjectDetection.from_pretrained(REPO, **options).eval()
-    if download:
-        return
+    folder = model_dir("heron")
+    proc = RTDetrImageProcessor.from_pretrained(folder, local_files_only=True)
+    model = RTDetrV2ForObjectDetection.from_pretrained(folder, local_files_only=True).eval()
     torch.set_num_threads(4)
     folder = Path(sys.argv[1])
     pages = {}
@@ -33,7 +29,7 @@ def main():
                 for box, label, score in zip(r["boxes"], r["labels"], r["scores"])
             ]
             pages[n] = dict(size=im.size, raw=raw)
-    (folder / "layout.json").write_text(json.dumps(dict(revision=REVISION, pages=pages)))
+    (folder / "layout.json").write_text(json.dumps(dict(revision=manifest("heron")["revision"], pages=pages)))
 
 
 if __name__ == "__main__":
