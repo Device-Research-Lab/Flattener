@@ -13,3 +13,6 @@ node_modules/
 *.pth
 .DS_Store
 .env
+
+# Local interactive guide embeds source paper pages
+/Flattener.html
